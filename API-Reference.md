@@ -1,909 +1,806 @@
-# API Reference
+# FACT API Reference
 
-Complete API documentation for FACT across all supported languages and platforms.
+Complete API documentation for FACT (Fast Augmented Context Tools) including WASM bindings, MCP tools, and Rust API.
 
-## 📚 Table of Contents
+## Table of Contents
 
-- [Python API](#python-api)
-- [Rust API](#rust-api)
-- [JavaScript/WASM API](#javascriptwasm-api)
-- [REST API](#rest-api)
-- [Common Types](#common-types)
+- [WASM JavaScript API](#wasm-javascript-api)
+- [MCP Server Tools](#mcp-server-tools)  
+- [Rust Library API](#rust-library-api)
+- [Cognitive Templates](#cognitive-templates)
 - [Error Handling](#error-handling)
+- [Examples & Usage Patterns](#examples--usage-patterns)
 
-## Python API
+## WASM JavaScript API
 
 ### Core Classes
-
-#### `FACTDriver`
-
-The main entry point for FACT operations.
-
-```python
-class FACTDriver:
-    """Main FACT system driver"""
-    
-    def __init__(self, config: Optional[Config] = None):
-        """
-        Initialize FACT driver.
-        
-        Args:
-            config: Optional configuration object
-        """
-    
-    async def initialize(self) -> None:
-        """Initialize all components (database, cache, tools)"""
-    
-    async def process_query(
-        self,
-        query: str,
-        context: Optional[Dict[str, Any]] = None,
-        use_cache: bool = True,
-        timeout: Optional[float] = None
-    ) -> str:
-        """
-        Process a natural language query.
-        
-        Args:
-            query: Natural language query
-            context: Optional context dictionary
-            use_cache: Whether to use cache (default: True)
-            timeout: Query timeout in seconds
-            
-        Returns:
-            Processed response as string
-            
-        Raises:
-            QueryError: If query processing fails
-            TimeoutError: If query exceeds timeout
-        """
-    
-    async def close(self) -> None:
-        """Clean up resources"""
-```
-
-#### `Cache`
-
-Cache management interface.
-
-```python
-class Cache:
-    """Intelligent caching system"""
-    
-    def __init__(
-        self,
-        max_size: int = 10000,
-        ttl: int = 3600,
-        storage_path: Optional[str] = None
-    ):
-        """
-        Initialize cache.
-        
-        Args:
-            max_size: Maximum cache entries
-            ttl: Default time-to-live in seconds
-            storage_path: Optional disk storage path
-        """
-    
-    async def get(
-        self,
-        key: str,
-        default: Any = None
-    ) -> Optional[Any]:
-        """Get value from cache"""
-    
-    async def set(
-        self,
-        key: str,
-        value: Any,
-        ttl: Optional[int] = None
-    ) -> None:
-        """Set value in cache with optional TTL"""
-    
-    async def delete(self, key: str) -> bool:
-        """Delete key from cache"""
-    
-    async def clear(self) -> None:
-        """Clear all cache entries"""
-    
-    def stats(self) -> CacheStats:
-        """Get cache statistics"""
-```
-
-#### `Tool`
-
-Base class for custom tools.
-
-```python
-class Tool(ABC):
-    """Abstract base class for tools"""
-    
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """Tool name"""
-    
-    @property
-    @abstractmethod
-    def description(self) -> str:
-        """Tool description"""
-    
-    @abstractmethod
-    async def execute(
-        self,
-        params: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Execute tool with parameters.
-        
-        Args:
-            params: Tool parameters
-            
-        Returns:
-            Execution result
-            
-        Raises:
-            ToolError: If execution fails
-        """
-```
-
-### Configuration
-
-```python
-@dataclass
-class Config:
-    """FACT configuration"""
-    
-    # API Configuration
-    anthropic_api_key: str
-    arcade_api_key: Optional[str] = None
-    claude_model: str = "claude-3-sonnet-20240229"
-    
-    # Cache Configuration
-    cache_enabled: bool = True
-    cache_max_size: int = 10000
-    cache_ttl: int = 3600
-    cache_prefix: str = "fact_v1"
-    
-    # Database Configuration
-    database_path: str = "fact.db"
-    database_read_only: bool = True
-    
-    # Performance Configuration
-    max_concurrent_queries: int = 10
-    query_timeout: float = 30.0
-    
-    # Security Configuration
-    enable_sql_sanitization: bool = True
-    max_query_length: int = 10000
-    allowed_sql_operations: List[str] = field(
-        default_factory=lambda: ["SELECT"]
-    )
-```
-
-### Exceptions
-
-```python
-class FACTError(Exception):
-    """Base exception for FACT errors"""
-
-class QueryError(FACTError):
-    """Query processing error"""
-
-class CacheError(FACTError):
-    """Cache operation error"""
-
-class ToolError(FACTError):
-    """Tool execution error"""
-
-class ConfigError(FACTError):
-    """Configuration error"""
-
-class SecurityError(FACTError):
-    """Security violation error"""
-```
-
-### Usage Examples
-
-```python
-import asyncio
-from src.core.driver import FACTDriver
-from src.core.config import Config
-
-async def main():
-    # Configure FACT
-    config = Config(
-        anthropic_api_key="your-key",
-        cache_max_size=5000,
-        query_timeout=60.0
-    )
-    
-    # Initialize driver
-    driver = FACTDriver(config)
-    await driver.initialize()
-    
-    try:
-        # Process query
-        response = await driver.process_query(
-            "What is the total revenue for Q1 2025?",
-            context={"user_id": "123", "session": "abc"},
-            timeout=30.0
-        )
-        print(response)
-        
-        # Get cache stats
-        stats = driver.cache.stats()
-        print(f"Cache hit rate: {stats.hit_rate:.2%}")
-        
-    finally:
-        await driver.close()
-
-asyncio.run(main())
-```
-
-## Rust API
-
-### Core Structs
 
 #### `Fact`
 
-Main FACT interface.
+Main interface for FACT processing with integrated caching.
 
-```rust
-pub struct Fact {
-    engine: Arc<FactEngine>,
-    cache: Arc<Cache>,
-    templates: Arc<TemplateRegistry>,
-}
+```javascript
+import init, { Fact } from './pkg/fact_wasm_core.js';
 
-impl Fact {
-    /// Create new FACT instance
-    pub fn new() -> Self {
-        Self::default()
-    }
-    
-    /// Create with configuration
-    pub fn with_config(config: Config) -> Result<Self> {
-        // Implementation
-    }
-    
-    /// Process data with template
-    pub async fn process(
-        &self,
-        data: Value,
-        template: &str
-    ) -> Result<ProcessResult> {
-        // Implementation
-    }
-    
-    /// Get cache reference
-    pub fn cache(&self) -> &Arc<Cache> {
-        &self.cache
-    }
-    
-    /// Get template registry
-    pub fn templates(&self) -> &Arc<TemplateRegistry> {
-        &self.templates
-    }
-}
+// Initialize WASM module
+await init();
+
+// Create FACT instance
+const fact = new Fact();
 ```
 
-#### `Cache`
-
-Thread-safe caching system.
-
-```rust
-pub struct Cache {
-    inner: Arc<Mutex<LruCache<String, CacheEntry>>>,
-    stats: Arc<Mutex<CacheStats>>,
-    config: CacheConfig,
-}
-
-impl Cache {
-    /// Create new cache
-    pub fn new(capacity: usize) -> Self {
-        // Implementation
-    }
-    
-    /// Get value from cache
-    pub fn get(&self, key: &str) -> Option<Value> {
-        // Implementation
-    }
-    
-    /// Set value in cache
-    pub fn set(
-        &self,
-        key: String,
-        value: Value,
-        ttl: Option<Duration>
-    ) {
-        // Implementation
-    }
-    
-    /// Clear cache
-    pub fn clear(&self) {
-        // Implementation
-    }
-    
-    /// Get statistics
-    pub fn stats(&self) -> CacheStats {
-        // Implementation
-    }
-}
+**Constructor**
+```javascript
+new Fact() -> Fact
 ```
 
-#### `Template`
+**Methods**
 
-Cognitive template definition.
+```javascript
+// Process query with optional caching
+process(query: string, use_cache: boolean) -> string
 
-```rust
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Template {
-    pub name: String,
-    pub description: String,
-    pub operations: Vec<Operation>,
-    pub cache_hints: Option<CacheHints>,
-}
+// Get detailed processing results  
+process_detailed(query: string) -> ProcessingResult
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum Operation {
-    Transform(TransformOp),
-    Analyze(AnalyzeOp),
-    Filter(FilterOp),
-    Aggregate(AggregateOp),
-}
+// Get cache statistics
+get_cache_stats() -> CacheStats
 
-impl Template {
-    /// Create new template
-    pub fn new(name: String) -> Self {
-        // Implementation
-    }
-    
-    /// Add operation
-    pub fn add_operation(mut self, op: Operation) -> Self {
-        self.operations.push(op);
-        self
-    }
-    
-    /// Execute template
-    pub async fn execute(&self, data: Value) -> Result<Value> {
-        // Implementation
-    }
-}
+// Clear cache
+clear_cache() -> void
+
+// Optimize cache performance
+optimize(mode: string) -> OptimizationResult
+// Modes: "standard", "aggressive", "memory"
 ```
-
-### Types and Traits
-
-```rust
-/// Result type alias
-pub type Result<T> = std::result::Result<T, Error>;
-
-/// Error types
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("Cache error: {0}")]
-    Cache(String),
-    
-    #[error("Template error: {0}")]
-    Template(String),
-    
-    #[error("Processing error: {0}")]
-    Processing(String),
-    
-    #[error("IO error: {0}")]
-    Io(#[from] std::io::Error),
-    
-    #[error("JSON error: {0}")]
-    Json(#[from] serde_json::Error),
-}
-
-/// Process result
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ProcessResult {
-    pub data: Value,
-    pub metadata: ProcessMetadata,
-}
-
-/// Process metadata
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ProcessMetadata {
-    pub processing_time_ms: u64,
-    pub cache_hit: bool,
-    pub template_used: String,
-    pub operations_count: usize,
-}
-
-/// Cache statistics
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CacheStats {
-    pub hits: u64,
-    pub misses: u64,
-    pub evictions: u64,
-    pub current_size: usize,
-    pub memory_usage_bytes: usize,
-}
-```
-
-### Usage Examples
-
-```rust
-use fact_tools::{Fact, Template, Operation};
-use serde_json::json;
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Create FACT instance
-    let fact = Fact::new();
-    
-    // Process with built-in template
-    let data = json!({
-        "values": vec![1, 2, 3, 4, 5],
-        "operation": "analyze"
-    });
-    
-    let result = fact.process(data, "analysis-basic").await?;
-    println!("Result: {}", serde_json::to_string_pretty(&result)?);
-    
-    // Create custom template
-    let template = Template::new("custom".to_string())
-        .add_operation(Operation::Transform(TransformOp {
-            field: "values".to_string(),
-            transform_type: TransformType::Normalize,
-        }))
-        .add_operation(Operation::Analyze(AnalyzeOp {
-            metrics: vec!["mean", "std_dev"],
-        }));
-    
-    // Register and use custom template
-    fact.templates().register(template)?;
-    let custom_result = fact.process(data, "custom").await?;
-    
-    // Check cache stats
-    let stats = fact.cache().stats();
-    println!("Cache hit rate: {:.2}%", 
-        stats.hits as f64 / (stats.hits + stats.misses) as f64 * 100.0
-    );
-    
-    Ok(())
-}
-```
-
-## JavaScript/WASM API
-
-### Core Classes
 
 #### `FastCache`
 
-High-performance caching for JavaScript.
+Advanced caching system with LRU eviction and TTL support.
 
-```typescript
-export class FastCache {
-    /**
-     * Create new cache instance
-     * @param maxSize - Maximum number of entries
-     */
-    constructor(maxSize: number);
-    
-    /**
-     * Get value from cache
-     * @param key - Cache key
-     * @returns Cached value or null
-     */
-    get(key: string): string | null;
-    
-    /**
-     * Set value in cache
-     * @param key - Cache key
-     * @param value - Value to cache
-     * @param ttl - Time to live in seconds
-     */
-    set(key: string, value: string, ttl?: number): void;
-    
-    /**
-     * Delete entry from cache
-     * @param key - Cache key
-     * @returns true if deleted
-     */
-    delete(key: string): boolean;
-    
-    /**
-     * Clear all entries
-     */
-    clear(): void;
-    
-    /**
-     * Get cache statistics
-     * @returns Cache stats object
-     */
-    stats(): CacheStats;
-    
-    /**
-     * Get current size
-     * @returns Number of entries
-     */
-    size(): number;
-}
+```javascript
+import { FastCache } from './pkg/fact_wasm_core.js';
+
+// Create cache with default capacity (10MB)
+const cache = new FastCache();
+
+// Create cache with custom capacity
+const cache = FastCache.with_capacity(50 * 1024 * 1024); // 50MB
+```
+
+**Methods**
+
+```javascript
+// Basic operations
+get(key: string) -> string | null
+put(key: string, value: string) -> boolean
+set(key: string, value: string, ttl_ms: number) -> boolean
+remove(key: string) -> boolean
+clear() -> void
+
+// Advanced operations
+set_with_priority(key: string, value: string, ttl_ms: number, priority: number) -> boolean
+batch_set(entries: BatchEntry[]) -> number
+batch_get(keys: string[]) -> BatchResult
+
+// Introspection
+contains(key: string) -> boolean  
+size() -> number
+memory_usage() -> number
+get_stats() -> CacheStats
+get_health_metrics() -> HealthMetrics
+
+// Optimization
+optimize() -> void
+optimize_aggressive() -> void
+optimize_memory() -> void
 ```
 
 #### `QueryProcessor`
 
-Query processing interface.
+Pattern recognition and cognitive template processing engine.
 
-```typescript
-export class QueryProcessor {
-    /**
-     * Create new processor
-     */
-    constructor();
-    
-    /**
-     * Process query
-     * @param query - JSON query string
-     * @returns Processed result as JSON string
-     */
-    process(query: string): string;
-    
-    /**
-     * Analyze data
-     * @param data - JSON data string
-     * @returns Analysis result as JSON string
-     */
-    analyze(data: string): string;
-    
-    /**
-     * Process with template
-     * @param data - JSON data string
-     * @param template - Template name
-     * @returns Process result as JSON string
-     */
-    processWithTemplate(data: string, template: string): string;
-}
+```javascript
+import { QueryProcessor } from './pkg/fact_wasm_core.js';
+
+// Create processor with default cache
+const processor = new QueryProcessor();
+
+// Create processor with custom cache size
+const processor = QueryProcessor.with_cache(10 * 1024 * 1024);
 ```
 
-#### `FACTManager`
+**Methods**
 
-High-level FACT interface.
+```javascript
+// Processing
+process(query: string) -> string
+process_detailed(query: string) -> QueryResult
 
-```typescript
-export class FACTManager {
-    private cache: FastCache;
-    private processor: QueryProcessor;
-    
-    /**
-     * Initialize FACT manager
-     * @param config - Configuration options
-     */
-    constructor(config?: FACTConfig);
-    
-    /**
-     * Process data with caching
-     * @param data - Input data
-     * @param options - Processing options
-     * @returns Promise with result
-     */
-    async process(
-        data: any,
-        options?: ProcessOptions
-    ): Promise<ProcessResult>;
-    
-    /**
-     * Analyze data patterns
-     * @param data - Input data
-     * @returns Promise with analysis
-     */
-    async analyze(data: any): Promise<AnalysisResult>;
-    
-    /**
-     * Get cache statistics
-     * @returns Cache stats
-     */
-    getCacheStats(): CacheStats;
-    
-    /**
-     * Clear all caches
-     */
-    clearCache(): void;
-}
+// Configuration
+set_optimization_level(level: number) -> void // 0-3
+
+// Cache management
+clear_cache() -> void
+
+// Statistics
+get_stats() -> ProcessorStats
+
+// Performance
+warmup(sample_queries: string[]) -> number
 ```
 
-### Types
+### Type Definitions
 
+#### `CacheStats`
 ```typescript
-interface FACTConfig {
-    cacheSize?: number;
-    defaultTTL?: number;
-    enableLogging?: boolean;
-}
-
-interface ProcessOptions {
-    template?: string;
-    useCache?: boolean;
-    ttl?: number;
-}
-
-interface ProcessResult {
-    data: any;
-    metadata: {
-        processingTime: number;
-        cacheHit: boolean;
-        template: string;
-    };
-}
-
-interface AnalysisResult {
-    summary: {
-        count: number;
-        sum?: number;
-        average?: number;
-        min?: number;
-        max?: number;
-    };
-    patterns?: string[];
-    confidence: number;
-}
-
 interface CacheStats {
-    hits: number;
-    misses: number;
-    hitRate: number;
-    size: number;
-    evictions: number;
+  size: number;                    // Current memory usage
+  entries: number;                 // Number of cached entries
+  capacity: number;                // Maximum capacity
+  hit_rate: number;               // Cache hit rate (0-1)
+  miss_rate: number;              // Cache miss rate (0-1)
+  evictions: number;              // Total evictions
+  expired_entries: number;        // Expired entry count
+  total_requests: number;         // Total access requests
+  cache_hits: number;             // Successful cache hits
+  cache_misses: number;           // Cache misses
+  compression_savings: number;    // Bytes saved by compression
+  memory_efficiency: number;      // Memory utilization efficiency
+  avg_access_time_ms: number;     // Average access time
+  hot_entries: number;            // Hot key count
+  cold_entries: number;           // Cold key count
+  fragmentation_ratio: number;    // Memory fragmentation
+  gc_runs: number;                // Garbage collection runs
+  gc_time_ms: number;             // Total GC time
+}
+```
+
+#### `QueryResult`
+```typescript
+interface QueryResult {
+  success: boolean;
+  execution_time_ms: number;
+  cache_hit: boolean;
+  result_data: string;
+  metadata: Record<string, any>;
+}
+```
+
+#### `ProcessorStats`
+```typescript
+interface ProcessorStats {
+  total_queries: number;
+  successful_queries: number;
+  failed_queries: number;
+  average_execution_time_ms: number;
+  total_execution_time_ms: number;
+  cache_hit_rate: number;
+  pattern_matches: number;
+}
+```
+
+#### `HealthMetrics`
+```typescript
+interface HealthMetrics {
+  overall_health: number;          // Health score 0-1
+  memory_pressure: number;         // Memory usage ratio
+  hit_rate_health: string;         // "excellent" | "good" | "poor"
+  fragmentation_health: string;    // "excellent" | "good" | "poor"
+  recommendations: string[];       // Optimization suggestions
 }
 ```
 
 ### Usage Examples
 
+#### Basic Processing
+```javascript
+import init, { Fact } from './pkg/fact_wasm_core.js';
+
+async function main() {
+    await init();
+    
+    const fact = new Fact();
+    
+    // Process with caching
+    const result = fact.process("analyze user engagement data", true);
+    console.log(result);
+    
+    // Get cache statistics
+    const stats = fact.get_cache_stats();
+    console.log(`Hit rate: ${stats.hit_rate * 100}%`);
+}
+```
+
+#### Advanced Caching
+```javascript
+import init, { FastCache } from './pkg/fact_wasm_core.js';
+
+async function cachingExample() {
+    await init();
+    
+    const cache = FastCache.with_capacity(100 * 1024 * 1024); // 100MB
+    
+    // Set with TTL and priority
+    cache.set_with_priority("important-data", "value", 3600000, 4); // 1hr, critical
+    cache.set("temporary-data", "value", 60000); // 1min
+    
+    // Batch operations
+    const entries = [
+        ["key1", "value1", 300000],
+        ["key2", "value2", 600000],
+        ["key3", "value3", null]
+    ];
+    const inserted = cache.batch_set(entries);
+    
+    // Performance optimization
+    cache.optimize_aggressive();
+    
+    // Health monitoring
+    const health = cache.get_health_metrics();
+    if (health.overall_health < 0.7) {
+        console.warn("Cache performance degraded:", health.recommendations);
+    }
+}
+```
+
+## MCP Server Tools
+
+### Available Tools
+
+#### `mcp__fact-mcp__process_template`
+
+Process a cognitive template with context data.
+
+**Parameters:**
 ```typescript
-import init, { FastCache, QueryProcessor, FACTManager } from 'fact-wasm';
+{
+  template_id: string;              // Template identifier
+  context: object;                  // Processing context
+  options?: {
+    cache?: boolean;                // Enable caching (default: true)
+    priority?: "low" | "medium" | "high" | "critical";
+    timeout?: number;               // Timeout in milliseconds
+  };
+}
+```
 
-// Initialize WASM
-await init();
+**Response:**
+```typescript
+{
+  template_id: string;
+  template_version: string;
+  result: object;                   // Processed result
+  step_results: object[];           // Individual step results
+  execution_metrics: {
+    total_execution_time_ms: number;
+    steps_executed: number;
+  };
+  processed_at: string;             // ISO timestamp
+  success: boolean;
+  cache_key: string;
+}
+```
 
-// Basic usage
-const cache = new FastCache(1000);
-cache.set('key1', 'value1', 300);
-const value = cache.get('key1');
-
-// Query processing
-const processor = new QueryProcessor();
-const result = processor.analyze(JSON.stringify({
-    values: [1, 2, 3, 4, 5]
-}));
-
-// High-level API
-const fact = new FACTManager({
-    cacheSize: 5000,
-    defaultTTL: 600,
-    enableLogging: true
+**Example:**
+```javascript
+const result = await mcp__fact_mcp__process_template({
+  template_id: "data-analysis",
+  context: {
+    query: "Analyze Q3 sales performance",
+    data_source: "sales_db",
+    metrics: ["revenue", "conversion", "churn"]
+  },
+  options: {
+    cache: true,
+    priority: "high"
+  }
 });
+```
 
-const analysis = await fact.analyze({
-    sales: [1000, 1200, 980, 1500, 1800],
-    dates: ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05']
-});
+#### `mcp__fact-mcp__list_templates`
 
-console.log('Trend:', analysis.patterns);
-console.log('Growth rate:', analysis.summary.average);
+List available cognitive templates with optional filtering.
 
-// React integration
-function DataProcessor() {
-    const [result, setResult] = useState(null);
-    const fact = useRef(new FACTManager());
+**Parameters:**
+```typescript
+{
+  category?: string;                // Filter by category
+  tags?: string[];                  // Filter by tags
+}
+```
+
+**Response:**
+```typescript
+{
+  templates: Array<{
+    id: string;
+    name: string;
+    description: string;
+    category: string;
+    tags: string[];
+    usage_count: number;
+    success_rate: number;
+  }>;
+  total_count: number;
+}
+```
+
+#### `mcp__fact-mcp__analyze_context`
+
+Analyze context and suggest appropriate templates.
+
+**Parameters:**
+```typescript
+{
+  context: object;                  // Context to analyze
+  suggest_templates?: boolean;      // Include template suggestions
+}
+```
+
+**Response:**
+```typescript
+{
+  analysis: {
+    complexity: number;             // Context complexity score
+    entities: string[];             // Extracted entities
+    intent: string;                 // Detected intent
+    patterns: string[];             // Identified patterns
+  };
+  suggested_templates?: Array<{
+    id: string;
+    confidence: number;
+    reasoning: string;
+  }>;
+}
+```
+
+#### `mcp__fact-mcp__optimize_performance`
+
+Optimize FACT system performance.
+
+**Parameters:**
+```typescript
+{
+  operation: "cache" | "memory" | "processing";
+  aggressive?: boolean;             // Enable aggressive optimization
+}
+```
+
+**Response:**
+```typescript
+{
+  optimized: boolean;
+  operation: string;
+  improvements: {
+    cache_hit_rate?: number;
+    memory_usage_reduction?: number;
+    processing_speed_gain?: number;
+  };
+  recommendations: string[];
+}
+```
+
+#### `mcp__fact-mcp__create_template`
+
+Create a new cognitive template.
+
+**Parameters:**
+```typescript
+{
+  name: string;
+  description: string;
+  pattern: {
+    pattern_type: string;
+    steps: ProcessingStep[];
+    parallel_execution?: boolean;
+    optimization_hints?: string[];
+  };
+  category?: string;
+  tags?: string[];
+}
+```
+
+#### `mcp__fact-mcp__get_metrics`
+
+Get comprehensive performance metrics.
+
+**Response:**
+```typescript
+{
+  system_metrics: {
+    uptime_ms: number;
+    memory_usage: number;
+    cpu_usage: number;
+  };
+  cache_metrics: CacheStats;
+  processing_metrics: ProcessorStats;
+  template_metrics: {
+    total_templates: number;
+    active_templates: number;
+    processing_success_rate: number;
+  };
+}
+```
+
+## Rust Library API
+
+### Core Structs and Traits
+
+#### `Fact`
+```rust
+pub struct Fact {
+    cache: FastCache,
+    processor: QueryProcessor,
+}
+
+impl Fact {
+    pub fn new() -> Self;
+    pub fn process(&mut self, query: &str, use_cache: bool) -> String;
+    pub fn get_cache_stats(&self) -> serde_json::Value;
+    pub fn clear_cache(&mut self);
+    pub fn optimize(&mut self, mode: &str) -> String;
+}
+```
+
+#### `FastCache`
+```rust
+pub struct FastCache {
+    data: FxHashMap<String, CacheEntry>,
+    access_order: VecDeque<String>,
+    hot_keys: SmallVec<[String; 32]>,
+    stats: CacheStats,
+    max_size: usize,
+    max_entries: usize,
+    hot_threshold: u32,
+}
+
+impl FastCache {
+    pub fn new() -> Self;
+    pub fn with_capacity(max_size: usize) -> Self;
     
-    const processData = async (data) => {
-        const processed = await fact.current.process(data, {
-            template: 'financial-analysis',
-            useCache: true
-        });
-        setResult(processed);
-    };
+    // Basic operations
+    pub fn get(&mut self, key: &str) -> Option<String>;
+    pub fn put(&mut self, key: String, value: String) -> bool;
+    pub fn remove(&mut self, key: &str) -> bool;
+    pub fn clear(&mut self);
     
-    return (
-        <div>
-            <button onClick={() => processData(inputData)}>
-                Process
-            </button>
-            {result && <ResultDisplay data={result} />}
-        </div>
-    );
+    // Advanced operations
+    pub fn set_with_priority(&mut self, key: &str, value: &str, ttl_ms: u64, priority: u8) -> bool;
+    pub fn batch_set(&mut self, entries: &[(String, String, Option<u64>)]) -> u32;
+    pub fn batch_get(&mut self, keys: &[String]) -> HashMap<String, String>;
+    
+    // Optimization
+    pub fn optimize(&mut self);
+    pub fn optimize_aggressive(&mut self);
+    pub fn optimize_memory(&mut self);
+    
+    // Introspection
+    pub fn contains(&self, key: &str) -> bool;
+    pub fn size(&self) -> usize;
+    pub fn memory_usage(&self) -> usize;
+    pub fn get_stats(&self) -> &CacheStats;
 }
 ```
 
-## REST API
+#### `QueryProcessor`
+```rust
+pub struct QueryProcessor {
+    pattern_engine: PatternEngine,
+    stats: ProcessorStats,
+    cache: Option<FastCache>,
+    optimization_level: u8,
+}
 
-### Endpoints
+impl QueryProcessor {
+    pub fn new() -> Self;
+    pub fn with_cache(cache_size: usize) -> Self;
+    
+    pub fn process(&mut self, query: &str) -> String;
+    pub fn process_detailed(&mut self, query: &str) -> QueryResult;
+    pub fn set_optimization_level(&mut self, level: u8);
+    pub fn get_stats(&self) -> &ProcessorStats;
+    pub fn clear_cache(&mut self);
+    pub fn warmup(&mut self, sample_queries: &[String]) -> u32;
+}
+```
 
-#### `POST /api/query`
+#### `CognitiveTemplate`
+```rust
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct CognitiveTemplate {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub version: String,
+    pub pattern: TemplatePattern,
+    pub cache_ttl: Option<u64>,
+    pub priority: TemplatePriority,
+    pub tags: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub usage_count: u64,
+    pub success_rate: f64,
+    pub metadata: HashMap<String, serde_json::Value>,
+}
+```
 
-Process a natural language query.
+### Template Processing Functions
 
-**Request:**
-```json
-{
-    "query": "What is the total revenue for Q1 2025?",
-    "context": {
-        "user_id": "123",
-        "session": "abc"
+#### `process_template`
+```rust
+pub fn process_template(template_json: &str, context_json: &str) -> String;
+```
+
+Process a cognitive template with context. Returns JSON string with results.
+
+#### `apply_template`
+```rust
+fn apply_template(template: &CognitiveTemplate, context: &serde_json::Value) -> serde_json::Value;
+```
+
+Internal function for template application with full processing pipeline.
+
+### Usage Examples
+
+#### Basic Rust Usage
+```rust
+use fact_wasm_core::{Fact, FastCache, QueryProcessor};
+
+fn main() {
+    // Create FACT instance
+    let mut fact = Fact::new();
+    
+    // Process query
+    let result = fact.process("analyze performance metrics", true);
+    println!("Result: {}", result);
+    
+    // Get statistics
+    let stats = fact.get_cache_stats();
+    println!("Cache stats: {}", stats);
+}
+```
+
+#### Advanced Caching
+```rust
+use fact_wasm_core::FastCache;
+
+fn caching_example() {
+    let mut cache = FastCache::with_capacity(100 * 1024 * 1024);
+    
+    // Add entries with different priorities
+    cache.set_with_priority("critical-data", "value", 3600000, 4);
+    cache.set_with_priority("normal-data", "value", 1800000, 2);
+    
+    // Batch operations
+    let entries = vec![
+        ("batch1".to_string(), "value1".to_string(), Some(300000)),
+        ("batch2".to_string(), "value2".to_string(), None),
+    ];
+    let inserted = cache.batch_set(&entries);
+    
+    // Optimize performance
+    cache.optimize_aggressive();
+    
+    println!("Inserted {} entries", inserted);
+    println!("Memory usage: {} bytes", cache.memory_usage());
+}
+```
+
+## Cognitive Templates
+
+### Available Templates
+
+| Template ID | Category | Description | Avg Processing Time |
+|-------------|----------|-------------|-------------------|
+| `data-analysis` | Analysis | Data pattern analysis and insights | 42.5ms |
+| `machine-learning` | Intelligence | ML workflow and model recommendations | 75.3ms |
+| `system-architecture` | Architecture | System design and scalability planning | 68.7ms |  
+| `api-design` | Development | RESTful API design and documentation | 52.1ms |
+| `performance-optimization` | Operations | System performance tuning | 61.4ms |
+| `security-analysis` | Analysis | Security assessment and compliance | 78.9ms |
+| `devops` | Operations | CI/CD and infrastructure automation | 64.2ms |
+| `database-design` | Architecture | Database schema and optimization | 57.6ms |
+| `problem-solving` | Intelligence | Systematic problem resolution | 38.7ms |
+| `code-generation` | Development | Code generation and documentation | 65.1ms |
+| `question-answer` | Intelligence | Knowledge retrieval and Q&A | 28.3ms |
+
+### Template Processing Results
+
+Each template returns structured results with:
+
+```typescript
+interface TemplateResult {
+  type: string;                     // Template type
+  query: string;                    // Original query
+  [category]: {                     // Category-specific results
+    // Template-specific data structure
+  };
+  confidence: number;               // Result confidence (0-1)
+  processing_time_ms: number;      // Execution time
+}
+```
+
+### Custom Template Creation
+
+```rust
+let template = CognitiveTemplate {
+    id: "custom-analysis".to_string(),
+    name: "Custom Analysis Template".to_string(),
+    description: "Custom data analysis workflow".to_string(),
+    version: "1.0.0".to_string(),
+    pattern: TemplatePattern {
+        pattern_type: "sequential".to_string(),
+        steps: vec![
+            ProcessingStep {
+                step_type: "transform".to_string(),
+                config: HashMap::from([
+                    ("mode".to_string(), json!("expand"))
+                ]),
+                // ... additional configuration
+            }
+        ],
+        parallel_execution: false,
+        optimization_hints: vec![
+            OptimizationHint::CacheAggressive,
+            OptimizationHint::MemoryOptimized
+        ],
+        dependencies: vec![],
+        expected_execution_time_ms: Some(50.0),
+        memory_requirements: Some(1024 * 1024), // 1MB
     },
-    "options": {
-        "use_cache": true,
-        "timeout": 30
-    }
-}
+    cache_ttl: Some(300000), // 5 minutes
+    priority: TemplatePriority::Medium,
+    tags: vec!["analysis".to_string(), "custom".to_string()],
+    created_at: "2025-08-01T00:00:00Z".to_string(),
+    updated_at: "2025-08-01T00:00:00Z".to_string(),
+    usage_count: 0,
+    success_rate: 1.0,
+    metadata: HashMap::new(),
+};
 ```
-
-**Response:**
-```json
-{
-    "status": "success",
-    "data": {
-        "answer": "The total revenue for Q1 2025 is $15.3 billion",
-        "details": {
-            "companies": 45,
-            "sectors": ["tech", "healthcare", "finance"]
-        }
-    },
-    "metadata": {
-        "processing_time_ms": 85,
-        "cache_hit": true,
-        "query_id": "q_123456"
-    }
-}
-```
-
-#### `GET /api/cache/stats`
-
-Get cache statistics.
-
-**Response:**
-```json
-{
-    "hits": 8523,
-    "misses": 1477,
-    "hit_rate": 0.852,
-    "size": 4523,
-    "max_size": 10000,
-    "memory_usage_mb": 45.2,
-    "evictions": 234
-}
-```
-
-#### `DELETE /api/cache`
-
-Clear cache.
-
-**Response:**
-```json
-{
-    "status": "success",
-    "cleared_entries": 4523
-}
-```
-
-#### `GET /api/health`
-
-Health check endpoint.
-
-**Response:**
-```json
-{
-    "status": "healthy",
-    "version": "1.0.0",
-    "uptime_seconds": 3600,
-    "components": {
-        "cache": "healthy",
-        "database": "healthy",
-        "api": "healthy"
-    }
-}
-```
-
-### Authentication
-
-```http
-Authorization: Bearer <api-key>
-Content-Type: application/json
-```
-
-### Rate Limiting
-
-- 100 requests per minute per API key
-- 1000 requests per hour per API key
-- Burst limit: 10 requests per second
-
-### Error Responses
-
-```json
-{
-    "error": {
-        "code": "RATE_LIMIT_EXCEEDED",
-        "message": "Rate limit exceeded. Try again in 60 seconds.",
-        "details": {
-            "limit": 100,
-            "window": "1m",
-            "retry_after": 60
-        }
-    }
-}
-```
-
-## Common Types
-
-### Error Codes
-
-| Code | Description |
-|------|-------------|
-| `INVALID_REQUEST` | Malformed request |
-| `AUTHENTICATION_FAILED` | Invalid API key |
-| `RATE_LIMIT_EXCEEDED` | Too many requests |
-| `QUERY_TIMEOUT` | Query exceeded timeout |
-| `CACHE_ERROR` | Cache operation failed |
-| `DATABASE_ERROR` | Database operation failed |
-| `INTERNAL_ERROR` | Internal server error |
-
-### Status Codes
-
-- `200 OK` - Success
-- `400 Bad Request` - Invalid request
-- `401 Unauthorized` - Authentication required
-- `429 Too Many Requests` - Rate limited
-- `500 Internal Server Error` - Server error
 
 ## Error Handling
 
-### Python
+### WASM Error Types
 
-```python
-from fact.exceptions import FACTError, QueryError, CacheError
+FACT provides comprehensive error handling:
 
-try:
-    result = await driver.process_query(query)
-except QueryError as e:
-    logger.error(f"Query failed: {e}")
-    # Handle query error
-except CacheError as e:
-    logger.warning(f"Cache error: {e}")
-    # Fallback to direct processing
-except FACTError as e:
-    logger.error(f"FACT error: {e}")
-    # General error handling
-```
-
-### Rust
-
-```rust
-match fact.process(data, template).await {
-    Ok(result) => {
-        // Handle success
-    }
-    Err(Error::Cache(msg)) => {
-        // Handle cache error
-    }
-    Err(Error::Template(msg)) => {
-        // Handle template error
-    }
-    Err(e) => {
-        // Handle other errors
+```javascript
+try {
+    const result = fact.process(query, true);
+} catch (error) {
+    if (error.name === 'WasmError') {
+        console.error('WASM processing error:', error.message);
+    } else if (error.name === 'ValidationError') {
+        console.error('Input validation failed:', error.details);
+    } else {
+        console.error('Unexpected error:', error);
     }
 }
 ```
 
-### JavaScript
+### MCP Error Responses
 
-```javascript
-try {
-    const result = await fact.process(data);
-} catch (error) {
-    if (error.name === 'CacheError') {
-        // Handle cache error
-    } else if (error.name === 'ProcessingError') {
-        // Handle processing error
-    } else {
-        // Handle general error
+```typescript
+interface MCPError {
+  code: number;                     // Error code
+  message: string;                  // Error message
+  data?: {
+    template_id?: string;
+    context_size?: number;
+    validation_errors?: string[];
+  };
+}
+```
+
+### Rust Error Handling
+
+```rust
+use fact_wasm_core::{Fact, ProcessingError};
+
+fn error_handling_example() -> Result<String, ProcessingError> {
+    let mut fact = Fact::new();
+    
+    match fact.process("invalid query", true) {
+        Ok(result) => Ok(result),
+        Err(ProcessingError::ValidationError(msg)) => {
+            eprintln!("Validation error: {}", msg);
+            Err(ProcessingError::ValidationError(msg))
+        },
+        Err(ProcessingError::TemplateNotFound(id)) => {
+            eprintln!("Template not found: {}", id);
+            Err(ProcessingError::TemplateNotFound(id))
+        },
+        Err(e) => {
+            eprintln!("Processing error: {:?}", e);
+            Err(e)
+        }
     }
+}
+```
+
+## Examples & Usage Patterns
+
+### Pattern 1: High-Performance Processing
+```javascript
+// Optimize for speed
+const fact = new Fact();
+const processor = new QueryProcessor();
+processor.set_optimization_level(3); // Maximum optimization
+
+// Warm up with sample queries
+await processor.warmup([
+  "analyze data patterns",
+  "optimize system performance", 
+  "generate code documentation"
+]);
+
+// Process with pre-warmed cache
+const result = processor.process_detailed(query);
+```
+
+### Pattern 2: Memory-Conscious Usage
+```javascript
+// Configure for memory efficiency
+const cache = FastCache.with_capacity(10 * 1024 * 1024); // 10MB limit
+cache.optimize_memory(); // Enable aggressive memory management
+
+// Monitor memory usage
+setInterval(() => {
+  const health = cache.get_health_metrics();
+  if (health.memory_pressure > 0.8) {
+    cache.optimize_memory();
+  }
+}, 30000); // Check every 30 seconds
+```
+
+### Pattern 3: Batch Processing
+```javascript
+// Process multiple queries efficiently
+const queries = [
+  "analyze user engagement",
+  "optimize database queries", 
+  "design API endpoints"
+];
+
+const results = await Promise.all(
+  queries.map(query => 
+    mcp__fact_mcp__process_template({
+      template_id: "auto-select",
+      context: { query },
+      options: { cache: true, priority: "high" }
+    })
+  )
+);
+```
+
+### Pattern 4: Template-Specific Processing
+```javascript
+// Use specific templates for different tasks
+const templates = {
+  "data-analysis": { 
+    context: { data_source: "analytics", depth: "deep" }
+  },
+  "security-analysis": { 
+    context: { scope: "full", compliance: ["SOC2", "GDPR"] }
+  },
+  "performance-optimization": { 
+    context: { target: "database", metrics: ["latency", "throughput"] }
+  }
+};
+
+for (const [templateId, config] of Object.entries(templates)) {
+  const result = await mcp__fact_mcp__process_template({
+    template_id: templateId,
+    context: { query, ...config.context },
+    options: { cache: true }
+  });
+  console.log(`${templateId}:`, result);
 }
 ```
 
 ---
 
-For more examples and integration patterns, see the [Examples](Examples) page.
+*Last updated: August 1, 2025*
+*API version: 0.1.0*

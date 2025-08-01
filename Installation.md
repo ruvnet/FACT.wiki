@@ -10,6 +10,7 @@ Welcome to the comprehensive installation guide for FACT (Fast Augmented Context
   - [Python Installation](#python-installation)
   - [Rust/Cargo Installation](#rustcargo-installation)
   - [NPM/NPX Installation](#npmnpx-installation)
+  - [MCP Server Setup](#mcp-server-setup)
   - [Docker Installation](#docker-installation)
 - [Development Setup](#development-setup)
 - [Verification & Testing](#verification--testing)
@@ -262,6 +263,71 @@ const client = new FactClient({
 const result = await client.query("What is Q1 revenue?");
 console.log(result);
 ```
+
+### MCP Server Setup
+
+FACT includes a Model Context Protocol (MCP) server that integrates with Claude Desktop and other MCP-compatible applications.
+
+#### Current Installation (Project-Specific)
+
+The FACT MCP server is already built and configured for your current project:
+
+```bash
+# The server is automatically available in Claude Desktop
+# No additional setup required for current session
+```
+
+#### Setup for New Projects
+
+```bash
+# 1. Clone FACT repository
+git clone https://github.com/ruvnet/FACT.git
+cd FACT
+
+# 2. Build MCP Server
+cd mcp-server
+npm install
+npm run build
+
+# 3. Add to Claude Desktop
+claude mcp add fact-mcp node $(pwd)/dist/index.js
+```
+
+#### Global NPX Installation (Coming Soon)
+
+Once published to npm:
+
+```bash
+# Add FACT MCP server globally
+claude mcp add fact-mcp npx @fact/mcp-server
+
+# Verify installation
+claude mcp list
+```
+
+#### Available MCP Tools
+
+The FACT MCP server provides these tools to Claude:
+
+1. **`mcp__fact-mcp__process_template`** - Process cognitive templates
+2. **`mcp__fact-mcp__list_templates`** - List available templates
+3. **`mcp__fact-mcp__analyze_context`** - Context analysis and template suggestions
+4. **`mcp__fact-mcp__optimize_performance`** - Performance optimization
+5. **`mcp__fact-mcp__create_template`** - Create new templates
+6. **`mcp__fact-mcp__get_metrics`** - Performance metrics
+
+#### MCP Server Verification
+
+```bash
+# Check if MCP server is running
+claude mcp list
+
+# Test MCP tools (ask Claude):
+# "List available FACT templates"
+# "Get FACT performance metrics"
+```
+
+For detailed MCP integration documentation, see [MCP Integration Guide](MCP-Integration).
 
 ### Docker Installation
 
